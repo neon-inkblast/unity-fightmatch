@@ -2,7 +2,15 @@
 using System.Collections;
 
 public class Piece : MonoBehaviour {
-
+    /*
+    ATM 
+    green = attack
+    blue = special
+    orange = reset
+    red = heal
+    yellow = gold
+    others = attack default
+    */
     public const int MAX_PIECES = 7;
     public Sprite[] sprites;
     public int Row { get; set; }

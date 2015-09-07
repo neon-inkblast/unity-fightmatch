@@ -15,6 +15,11 @@ public class MatchThree : MonoBehaviour
     public Piece[,] grid;
     public float moveSpeed = 1;
     public UnityEngine.UI.Text scoreText;
+    public UnityEngine.UI.Text bossHealthText;
+    public UnityEngine.UI.Text playerHealthText;
+    public UnityEngine.UI.Text bossDPSText;
+    public UnityEngine.UI.Text playerSpecialText;
+    public UnityEngine.UI.Text playerGoldText;
     public ParticleSystem selectParticle;
     public AudioClip gemSelect;
     public AudioClip gemSwap;
@@ -22,7 +27,7 @@ public class MatchThree : MonoBehaviour
     public AudioClip invalidSwap;
     public AudioClip gemBurst;
     public AudioSource backgroundMusic;
-    
+
 
     // different game states
     private enum State
@@ -95,6 +100,29 @@ public class MatchThree : MonoBehaviour
     // audiosource
     private AudioSource audio;
 
+    // Should probably refactor at least the Player and Boss properties to Objects
+    // Player properties
+    private int playerInitHealth = 360;
+    private int playerHealth = 0;
+    private int playerAttack = 20;
+    private int playerSpecial = 25;
+    private int playerSpecialCharge = 0;
+    private int playerSpecialPerMatch = 25;
+    private int playerSpecialModifier = 6;
+    private int playerGold = 0;
+    private int playerGoldGain = 10;
+    private int playerGoldGainRate = 5;
+
+    // Boss properties
+    private int bossHealth = 1000;
+    private int bossInitDPS = 1;
+    private int bossDPS = 0;
+    private int bossDPSRampRate = 5;
+    private int bossDPSRamp = 0;
+
+    // Game properties
+    private int baseHeal = 30;
+    private Boolean firstTimeHealthDrop = true;
 
     // Use this for initialization
     void Start()
@@ -126,9 +154,18 @@ public class MatchThree : MonoBehaviour
             }
 
         } while (ContainsMatch() || !ContainsPossibles());
+
+        InvokeRepeating("damagePlayer", 1, 1);
+        bossDPS = bossInitDPS;
+        playerHealth = playerInitHealth;
+        bossDPSText.text = bossDPS.ToString();
+        bossHealthText.text = bossHealth.ToString();
+        playerHealthText.text = playerHealth.ToString();
+        playerSpecialText.text = "0 %";
+        playerGoldText.text = playerGold.ToString();
     }
 
-    
+
     // add a piece to the board at the given row and column
     private Piece AddPiece(int col, int row)
     {
@@ -259,7 +296,7 @@ public class MatchThree : MonoBehaviour
         for (int col = 0; col < width; col++)
         {
             List<Piece> match = null;
-            for (int row = height-1; row >= 0; row--)
+            for (int row = height - 1; row >= 0; row--)
             {
 
                 CheckMatch(matches, col, row, ref match);
@@ -363,7 +400,7 @@ public class MatchThree : MonoBehaviour
         // make sure col and row aren't beyond the limit
         if ((offset.Col < 0) || (offset.Col >= width) || (offset.Row < 0) || (offset.Row >= height))
             return false;
-        print(string.Format("col: {0} row: {1}", offset.Col, offset.Row));
+        //print(string.Format("col: {0} row: {1}", offset.Col, offset.Row));
         return (grid[offset.Col, offset.Row].PieceType == type);
 
     }
@@ -374,7 +411,7 @@ public class MatchThree : MonoBehaviour
     {
         if (state == State.Waiting)
         {
-            print(string.Format("pieceSelected {0}, {1}", piece.Col, piece.Row));
+            //print(string.Format("pieceSelected {0}, {1}", piece.Col, piece.Row));
 
             // first piece i've selected
             if (firstPiece == null)
@@ -435,7 +472,7 @@ public class MatchThree : MonoBehaviour
         else
         {
             audio.PlayOneShot(gemSwap);
-        
+
             state = State.Swapping;
         }
 
@@ -445,8 +482,6 @@ public class MatchThree : MonoBehaviour
     // swap two pieces
     private void SwapPieces(Piece piece1, Piece piece2)
     {
-        backgroundMusic.pitch = (backgroundMusic.pitch > 1.5f ? 1.5f : backgroundMusic.pitch + 0.01f);
-     //   print(string.Format("bgm pitch : {0}", backgroundMusic.pitch));
         // swap row and col values
         int tempCol = piece1.Col;
         int tempRow = piece1.Row;
@@ -514,6 +549,7 @@ public class MatchThree : MonoBehaviour
         foreach (var match in matches)
         {
             int points = (match.Count - 1) * 50;
+
             foreach (var cell in match)
             {
 
@@ -534,6 +570,8 @@ public class MatchThree : MonoBehaviour
                 }
                 AffectAbove(cell);
             }
+            print(string.Format("Match: {0}!",matchEffect(match[0].PieceType)));
+
 
         }
 
@@ -545,7 +583,7 @@ public class MatchThree : MonoBehaviour
         {
             if (!ContainsPossibles())
             {
-                EndGame();
+                EndGame(3);
             }
             else
             {
@@ -596,8 +634,20 @@ public class MatchThree : MonoBehaviour
 
     }
 
-    private void EndGame()
+    private void EndGame(int condition)
     {
+        switch (condition)
+        {
+            case 0:
+                print("Player Win");
+                break;
+            case 1:
+                print("Player Loss");
+                break;
+            default :
+                print("No Matches Found");
+                break;
+        }
         Application.LoadLevel("Title");
     }
 
@@ -607,6 +657,102 @@ public class MatchThree : MonoBehaviour
         scoreText.text = score.ToString();
     }
 
+    private void damagePlayer()
+    {
+        playerHealth -= bossDPS;
+        playerHealthText.text = playerHealth.ToString();
+        //backgroundMusic.pitch = (backgroundMusic.pitch > 1.5f ? 1.5f : backgroundMusic.pitch + 0.01f);
+        if (playerHealth <= 0)
+        {
+            EndGame(1);
+        } else if ((playerHealth < playerInitHealth/4) && (firstTimeHealthDrop)) {
+            backgroundMusic.pitch = 1.25f;
+            firstTimeHealthDrop = true;
+        }
+
+        bossDPSRamp++;
+        if (bossDPSRamp >= bossDPSRampRate)
+        {
+            bossDPS++;
+            bossDPSRamp = 0;
+            bossDPSText.text = bossDPS.ToString();
+        }
+    }
+
+    private String damageBoss()
+    {
+        bossHealth -= playerAttack;
+        bossHealthText.text = bossHealth.ToString();
+        if (bossHealth <=0)
+        {
+            EndGame(0);
+        }
+        return ("Attack!");
+    }
+
+    private String healPlayer()
+    {
+        playerHealth += baseHeal;
+        playerHealthText.text = playerHealth.ToString();
+        return ("Heal!");
+    }
+
+    private String resetBossDPS()
+    {
+        bossDPS = bossInitDPS;
+        bossDPSRamp = 0;
+        bossDPSText.text = bossDPS.ToString();
+        return ("DPS Reset!");
+    }
+
+    private String gainGold()
+    {
+        playerGold += playerGoldGain;
+        playerGoldGain += playerGoldGainRate;
+        playerGoldText.text = playerGold.ToString();
+        return ("Gold!");
+    }
+
+    private String specialAttack()
+    {
+        if (playerSpecialCharge>= 100)
+        {
+            bossHealth -= (playerSpecial * playerSpecialModifier);
+            bossHealthText.text = bossHealth.ToString();
+            playerSpecialCharge = 0;
+            playerSpecialText.text = "0 %";
+            return "Special Attack!!";
+        } else { 
+            playerSpecialCharge+= playerSpecialPerMatch;
+            if (playerSpecialCharge > 100)
+            {
+                playerSpecialCharge = 100;
+            }
+            playerSpecialText.text = string.Format("{0} %", playerSpecialCharge.ToString());
+            return "Special Charging!!";
+        }
+
+    }
+
+    private string matchEffect(int type)
+    {
+        switch (type)
+        {
+            case 0: //sword
+                return (damageBoss());
+            case 1: //potion
+                return (healPlayer());
+            case 2: //shield
+                return (resetBossDPS());
+            case 3: //claw
+                return (specialAttack());
+            case 4: //coin
+                return (gainGold());
+            default:
+                damageBoss();
+                return ("Default...");
+        }
+    }
 
     private void Update()
     {
