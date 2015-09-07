@@ -6,7 +6,7 @@ using System;
 public class MatchThree : MonoBehaviour
 {
 
-    public Piece gemPrefab;
+    public Piece tilePrefab;
     public PointBurst pointBurstPrefab;
     public int height = 8;
     public int width = 8;
@@ -20,6 +20,9 @@ public class MatchThree : MonoBehaviour
     public UnityEngine.UI.Text bossDPSText;
     public UnityEngine.UI.Text playerSpecialText;
     public UnityEngine.UI.Text playerGoldText;
+    public UnityEngine.UI.Image bossHealthBar;
+    public UnityEngine.UI.Image playerHealthBar;
+    public UnityEngine.UI.Image playerSpecialBar;
     public ParticleSystem selectParticle;
     public AudioClip gemSelect;
     public AudioClip gemSwap;
@@ -102,7 +105,7 @@ public class MatchThree : MonoBehaviour
 
     // Should probably refactor at least the Player and Boss properties to Objects
     // Player properties
-    private int playerInitHealth = 360;
+    private int playerMaxHealth = 360;
     private int playerHealth = 0;
     private int playerAttack = 20;
     private int playerSpecial = 25;
@@ -114,7 +117,8 @@ public class MatchThree : MonoBehaviour
     private int playerGoldGainRate = 5;
 
     // Boss properties
-    private int bossHealth = 1000;
+    private int bossHealth = 0;
+    private int bossMaxHealth = 1000;
     private int bossInitDPS = 1;
     private int bossDPS = 0;
     private int bossDPSRampRate = 5;
@@ -157,7 +161,8 @@ public class MatchThree : MonoBehaviour
 
         InvokeRepeating("damagePlayer", 1, 1);
         bossDPS = bossInitDPS;
-        playerHealth = playerInitHealth;
+        bossHealth = bossMaxHealth;
+        playerHealth = playerMaxHealth;
         bossDPSText.text = bossDPS.ToString();
         bossHealthText.text = bossHealth.ToString();
         playerHealthText.text = playerHealth.ToString();
@@ -169,7 +174,7 @@ public class MatchThree : MonoBehaviour
     // add a piece to the board at the given row and column
     private Piece AddPiece(int col, int row)
     {
-        Piece p = Instantiate(gemPrefab);
+        Piece p = Instantiate(tilePrefab);
         p.transform.parent = transform;
         p.transform.localPosition = GetTargetPos(col, row);
         grid[col, row] = p;
@@ -507,23 +512,23 @@ public class MatchThree : MonoBehaviour
         {
             for (int col = 0; col < width; col++)
             {
-                Piece gem = grid[col, row];
+                Piece tile = grid[col, row];
 
                 if (grid[col, row] != null)
                 {
                     Vector3 targetPos = GetTargetPos(col, row);
-                    Vector3 offset = targetPos - gem.transform.localPosition;
+                    Vector3 offset = targetPos - tile.transform.localPosition;
 
                     // piece is almost in place - snap
                     if (offset.sqrMagnitude < moveAmount * moveAmount)
                     {
-                        gem.transform.localPosition = targetPos;
+                        tile.transform.localPosition = targetPos;
                     }
                     else
                     {
                         // move towards destination
                         offset.Normalize();
-                        gem.transform.localPosition += offset * moveAmount;
+                        tile.transform.localPosition += offset * moveAmount;
                         madeMove = true;
                     }
                 }
@@ -660,12 +665,13 @@ public class MatchThree : MonoBehaviour
     private void damagePlayer()
     {
         playerHealth -= bossDPS;
+        playerHealthBar.fillAmount = (float)playerHealth / playerMaxHealth;
         playerHealthText.text = playerHealth.ToString();
         //backgroundMusic.pitch = (backgroundMusic.pitch > 1.5f ? 1.5f : backgroundMusic.pitch + 0.01f);
         if (playerHealth <= 0)
         {
             EndGame(1);
-        } else if ((playerHealth < playerInitHealth/4) && (firstTimeHealthDrop)) {
+        } else if ((playerHealth < playerMaxHealth/4) && (firstTimeHealthDrop)) {
             backgroundMusic.pitch = 1.25f;
             firstTimeHealthDrop = true;
         }
@@ -682,6 +688,7 @@ public class MatchThree : MonoBehaviour
     private String damageBoss()
     {
         bossHealth -= playerAttack;
+        bossHealthBar.fillAmount = (float)bossHealth / bossMaxHealth;
         bossHealthText.text = bossHealth.ToString();
         if (bossHealth <=0)
         {
@@ -721,6 +728,7 @@ public class MatchThree : MonoBehaviour
             bossHealthText.text = bossHealth.ToString();
             playerSpecialCharge = 0;
             playerSpecialText.text = "0 %";
+            playerSpecialBar.fillAmount = playerSpecialCharge / 100f;
             return "Special Attack!!";
         } else { 
             playerSpecialCharge+= playerSpecialPerMatch;
@@ -729,9 +737,9 @@ public class MatchThree : MonoBehaviour
                 playerSpecialCharge = 100;
             }
             playerSpecialText.text = string.Format("{0} %", playerSpecialCharge.ToString());
+            playerSpecialBar.fillAmount = playerSpecialCharge / 100f;
             return "Special Charging!!";
         }
-
     }
 
     private string matchEffect(int type)
