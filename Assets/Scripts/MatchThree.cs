@@ -103,7 +103,7 @@ public class MatchThree : MonoBehaviour
     // audiosource
     private AudioSource audio;
 
-    // Should probably refactor at least the Player and Boss properties to Objects
+    // note self : Should maybe refactor at least the Player and Boss properties to Objects
     // Player properties
     private int playerMaxHealth = 360;
     private int playerHealth = 0;
@@ -159,7 +159,7 @@ public class MatchThree : MonoBehaviour
 
         } while (ContainsMatch() || !ContainsPossibles());
 
-        InvokeRepeating("damagePlayer", 1, 1);
+        InvokeRepeating("DamagePlayer", 1, 1);
         bossDPS = bossInitDPS;
         bossHealth = bossMaxHealth;
         playerHealth = playerMaxHealth;
@@ -575,7 +575,7 @@ public class MatchThree : MonoBehaviour
                 }
                 AffectAbove(cell);
             }
-            print(string.Format("Match: {0}!",matchEffect(match[0].PieceType)));
+            print(string.Format("Match: {0}!",MatchEffect(match[0].PieceType)));
 
 
         }
@@ -662,7 +662,7 @@ public class MatchThree : MonoBehaviour
         scoreText.text = score.ToString();
     }
 
-    private void damagePlayer()
+    private void DamagePlayer()
     {
         playerHealth -= bossDPS;
         playerHealthBar.fillAmount = (float)playerHealth / playerMaxHealth;
@@ -685,7 +685,7 @@ public class MatchThree : MonoBehaviour
         }
     }
 
-    private String damageBoss()
+    private String DamageBoss()
     {
         bossHealth -= playerAttack;
         bossHealthBar.fillAmount = (float)bossHealth / bossMaxHealth;
@@ -697,14 +697,14 @@ public class MatchThree : MonoBehaviour
         return ("Attack!");
     }
 
-    private String healPlayer()
+    private String HealPlayer()
     {
         playerHealth += baseHeal;
         playerHealthText.text = playerHealth.ToString();
         return ("Heal!");
     }
 
-    private String resetBossDPS()
+    private String ResetBossDPS()
     {
         bossDPS = bossInitDPS;
         bossDPSRamp = 0;
@@ -712,7 +712,7 @@ public class MatchThree : MonoBehaviour
         return ("DPS Reset!");
     }
 
-    private String gainGold()
+    private String GainGold()
     {
         playerGold += playerGoldGain;
         playerGoldGain += playerGoldGainRate;
@@ -720,7 +720,7 @@ public class MatchThree : MonoBehaviour
         return ("Gold!");
     }
 
-    private String specialAttack()
+    private String SpecialAttack()
     {
         if (playerSpecialCharge>= 100)
         {
@@ -728,7 +728,11 @@ public class MatchThree : MonoBehaviour
             bossHealthText.text = bossHealth.ToString();
             playerSpecialCharge = 0;
             playerSpecialText.text = "0 %";
-            playerSpecialBar.fillAmount = playerSpecialCharge / 100f;
+            playerSpecialBar.fillAmount = 0f;
+            if (bossHealth <= 0)
+            {
+                EndGame(0);
+            }
             return "Special Attack!!";
         } else { 
             playerSpecialCharge+= playerSpecialPerMatch;
@@ -742,22 +746,22 @@ public class MatchThree : MonoBehaviour
         }
     }
 
-    private string matchEffect(int type)
+    private string MatchEffect(int type)
     {
         switch (type)
         {
             case 0: //sword
-                return (damageBoss());
+                return (DamageBoss());
             case 1: //potion
-                return (healPlayer());
+                return (HealPlayer());
             case 2: //shield
-                return (resetBossDPS());
+                return (ResetBossDPS());
             case 3: //claw
-                return (specialAttack());
+                return (SpecialAttack());
             case 4: //coin
-                return (gainGold());
+                return (GainGold());
             default:
-                damageBoss();
+                DamageBoss();
                 return ("Default...");
         }
     }
