@@ -11,7 +11,7 @@ public class Piece : MonoBehaviour {
     yellow = gold
     others = attack default
     */
-    public const int MAX_PIECES = 7;
+    public const int MAX_PIECES = 6;// 7;
     public Sprite[] sprites;
     public int Row { get; set; }
     public int Col { get; set; }

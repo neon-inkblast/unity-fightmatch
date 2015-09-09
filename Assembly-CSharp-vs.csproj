@@ -46,10 +46,10 @@
 	</Reference>
   </ItemGroup>
   <ItemGroup>
-     <Compile Include="Assets\MainMenu.cs" />
-     <Compile Include="Assets\MatchThree.cs" />
-     <Compile Include="Assets\Piece.cs" />
-     <Compile Include="Assets\PointBurst.cs" />
+     <Compile Include="Assets\Scripts\MainMenu.cs" />
+     <Compile Include="Assets\Scripts\MatchThree.cs" />
+     <Compile Include="Assets\Scripts\Piece.cs" />
+     <Compile Include="Assets\Scripts\PointBurst.cs" />
  <Reference Include="UnityEngine.UI">
  <HintPath>C:/Dev/Unity/Editor/Data/UnityExtensions/Unity/GUISystem/UnityEngine.UI.dll</HintPath>
  </Reference>

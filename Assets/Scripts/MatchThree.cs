@@ -12,6 +12,8 @@ public class MatchThree : MonoBehaviour
     public int width = 8;
     public float xOffset = 1;
     public float yOffset = 1;
+    public float boardXOffset = 1;
+    public float boardYOffset = 1;
     public Piece[,] grid;
     public float moveSpeed = 1;
     public UnityEngine.UI.Text scoreText;
@@ -187,7 +189,7 @@ public class MatchThree : MonoBehaviour
     // get position for row/col
     Vector3 GetTargetPos(int col, int row)
     {
-        return new Vector3(col * xOffset, -row * yOffset, 0);
+        return new Vector3((col * xOffset )+ boardXOffset, (-row * yOffset) + boardYOffset, 0);
     }
 
 
