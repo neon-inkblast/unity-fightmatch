@@ -5,6 +5,7 @@ using System;
 
 public class MatchThree : MonoBehaviour
 {
+    #region public members
 
     public Piece tilePrefab;
     public PointBurst pointBurstPrefab;
@@ -22,11 +23,17 @@ public class MatchThree : MonoBehaviour
     public UnityEngine.UI.Text bossDPSText;
     public UnityEngine.UI.Text playerSpecialText;
     public UnityEngine.UI.Text playerGoldText;
+    public UnityEngine.UI.Text overlayText;
+
+    public UnityEngine.UI.Button overlayButton;
+
     public UnityEngine.UI.Image bossHealthBar;
     public UnityEngine.UI.Image bossSpecialBar;
     public UnityEngine.UI.Image playerHealthBar;
     public UnityEngine.UI.Image playerSpecialBar;
     public UnityEngine.UI.Image shieldIndicator;
+    public UnityEngine.UI.Image overlay;
+    
     public UnityEngine.Color announceColour = new Color(0.9f,0.9f,0.1f,0.7f);
     public ParticleSystem selectParticle;
     public ParticleSystem playerSpecialParticle;
@@ -38,7 +45,9 @@ public class MatchThree : MonoBehaviour
     public AudioClip gemBurst;
     public AudioSource backgroundMusic;
 
+    #endregion
 
+    #region private members
     // different game states
     private enum State
     {
@@ -46,7 +55,8 @@ public class MatchThree : MonoBehaviour
         Swapping,
         Dropping,
         Matching,
-        Paused
+        Paused,
+        Ended
     }
 
     // active state
@@ -113,34 +123,42 @@ public class MatchThree : MonoBehaviour
     // audiosource
     private AudioSource audio;
 
+    #endregion
+
+    #region Player/Boss/Game settings
     // note self : Should maybe refactor at least the Player and Boss properties to Objects
     // Player properties
-    private int playerMaxHealth = 360;
+    private int playerMaxHealth = 300;
     private int playerHealth = 0;
     private int playerAttack = 20;
     private int playerSpecial = 25;
     private int playerSpecialCharge = 0;
-    private int playerSpecialPerMatch = 25;
+    private int playerSpecialPerMatch = 100;
     private int playerSpecialModifier = 6;
     private int playerGold = 0;
     private int playerGoldGain = 10;
     private int playerGoldGainRate = 5;
-    private int playerShieldAmount = 5;
+
 
     // Boss properties
     private int bossHealth = 0;
     private int bossMaxHealth = 1000;
-    private int bossInitDPS = 0;
+    private int bossInitDPS = 1;
     private int bossDPS = 0;
-    private int bossDPSRampRate = 5;
+    private int bossDPSRampRate = 3;
     private int bossDPSRamp = 0;
 
     // Game properties
-    private int baseHeal = 30;
+    private Boolean overlayOn = false;
     private Boolean firstTimeHealthDrop = true;
+    private int baseHeal = 30;
     private int shieldCount = 0;
     private int shieldMax = 1;
+    private int shieldAmount = 3;
 
+    #endregion
+
+    #region Unity functions
     // Use this for initialization
     void Start()
     {
@@ -171,7 +189,7 @@ public class MatchThree : MonoBehaviour
             }
 
         } while (ContainsMatch() || !ContainsPossibles());
-
+        overlayButton.interactable = false;
         InvokeRepeating("DamagePlayer", 1, 1);
         bossDPS = bossInitDPS;
         bossHealth = bossMaxHealth;
@@ -183,7 +201,25 @@ public class MatchThree : MonoBehaviour
         playerGoldText.text = playerGold.ToString();
     }
 
+    private void Update()
+    {
+        if (state == State.Dropping || state == State.Swapping)
+        {
+            MovePieces();
+        }
+        if (Input.GetKeyDown(KeyCode.Escape))
+        {
+            TogglePause();
+        }
+        FillIndicator(playerSpecialBar, playerSpecialCharge, 100f);
+        FillIndicator(playerHealthBar, playerHealth, playerMaxHealth);
+        FillIndicator(bossSpecialBar, bossDPS, 10f);
+        FillIndicator(bossHealthBar, bossHealth, bossMaxHealth);
+        FillIndicator(shieldIndicator, shieldCount, shieldMax);
+    }
+    #endregion
 
+    #region Match3 Game Logic
     // add a piece to the board at the given row and column
     private Piece AddPiece(int col, int row)
     {
@@ -662,19 +698,15 @@ public class MatchThree : MonoBehaviour
 
     private void EndGame(int condition)
     {
-        switch (condition)
-        {
-            case 0:
-                print("Player Win");
-                break;
-            case 1:
-                print("Player Loss");
-                break;
-            default:
-                print("No Matches Found");
-                break;
-        }
-        Application.LoadLevel("Title");
+        state = State.Ended;
+        //TogglePause();
+        Time.timeScale = 0f;
+        Overlay(condition == 0 ? "GAME OVER\nYOU WIN!"
+               : condition == 1 ? "GAME OVER\nYOU LOSE!"
+               : "GAME OVER\nNO MATCHES REMAINING");
+        overlayButton.interactable = true;
+        var ta = overlayButton.GetComponentInChildren<UnityEngine.UI.Text>();
+        ta.text = "Menu";
     }
 
     private void AddScore(int points)
@@ -682,6 +714,8 @@ public class MatchThree : MonoBehaviour
         score += points;
         scoreText.text = score.ToString();
     }
+
+    #endregion
 
     private void DamagePlayer()
     {
@@ -694,6 +728,7 @@ public class MatchThree : MonoBehaviour
             playerHealthText.text = playerHealth.ToString();
             if (playerHealth <= 0)
             {
+                playerHealthText.text = "0";
                 EndGame(1);
             }
             else if ((playerHealth < playerMaxHealth / 4) && (firstTimeHealthDrop))
@@ -720,9 +755,11 @@ public class MatchThree : MonoBehaviour
         } else
         {
             //shieldIndicator.fillAmount = (float)shieldCount / shieldMax;
-            shieldCount--;
+            --shieldCount;
         }
     }
+
+    #region Match Effect Functions
 
     private String DamageBoss(int multi)
     {
@@ -800,13 +837,13 @@ public class MatchThree : MonoBehaviour
 
     private String ActivateShield(int multi)
     {
-        shieldCount += playerShieldAmount * multi;
+        shieldCount += shieldAmount * multi;
         shieldMax = shieldCount;
         shieldIndicator.fillAmount = 1f;
         return "Shielded!";
     }
 
-
+    
     private string MatchEffect(int type, int multiplier)
     {
         switch (type)
@@ -828,9 +865,47 @@ public class MatchThree : MonoBehaviour
                 return ("Default?");
         }
     }
+    #endregion
+
+    #region Misc Helpers (Pause, FillBars)
+    private void ToggleOverlay()
+    {
+        Color c = overlayText.color;
+        if (overlayOn == true)
+        {
+            overlayOn = false;
+            c.a = 0f;
+            overlayText.color = c;
+            c = overlay.color;
+            c.a = 0f;
+        } else
+        {
+            overlayOn = true;
+            c.a = 1f;
+            overlayText.color = c;
+            c = overlay.color;
+            c.a = 0.5f;
+        }
+        overlay.color = c;
+     }
+
+    private void Overlay(String text)
+    {
+        overlayOn = true;
+
+        Color c = overlay.color;
+        c.a = 0.5f;
+        overlay.color = c;
+
+        c = overlayText.color;
+        c.a = 1f;
+        overlayText.color = c;
+        overlayText.text = text;
+    }
 
     private void TogglePause()
     {
+        ToggleOverlay();
         if (state == State.Paused)
         {
             Time.timeScale = 1f;
@@ -857,20 +932,7 @@ public class MatchThree : MonoBehaviour
         return false;
     }
 
-    private void Update()
-    {
-        if (state == State.Dropping || state == State.Swapping)
-        {
-            MovePieces();
-        }
-        if (Input.GetKeyDown(KeyCode.Escape))
-        {
-            TogglePause();
-        }
-        FillIndicator(playerSpecialBar, playerSpecialCharge, 100f);
-        FillIndicator(playerHealthBar, playerHealth, playerMaxHealth);
-        FillIndicator(bossSpecialBar, bossDPS, 10f);
-        FillIndicator(bossHealthBar, bossHealth, bossMaxHealth);
-        FillIndicator(shieldIndicator, shieldCount, shieldMax);
-    }
+    
+    
+    #endregion
 }
