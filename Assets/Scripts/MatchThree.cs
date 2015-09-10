@@ -23,9 +23,14 @@ public class MatchThree : MonoBehaviour
     public UnityEngine.UI.Text playerSpecialText;
     public UnityEngine.UI.Text playerGoldText;
     public UnityEngine.UI.Image bossHealthBar;
+    public UnityEngine.UI.Image bossSpecialBar;
     public UnityEngine.UI.Image playerHealthBar;
     public UnityEngine.UI.Image playerSpecialBar;
+    public UnityEngine.UI.Image shieldIndicator;
+    public UnityEngine.Color announceColour = new Color(0.9f,0.9f,0.1f,0.7f);
     public ParticleSystem selectParticle;
+    public ParticleSystem playerSpecialParticle;
+    public ParticleSystem bossSpecialParticle;
     public AudioClip gemSelect;
     public AudioClip gemSwap;
     public AudioClip gameOver;
@@ -40,11 +45,14 @@ public class MatchThree : MonoBehaviour
         Waiting,
         Swapping,
         Dropping,
-        Matching
+        Matching,
+        Paused
     }
 
     // active state
     private State state;
+    private State pauseState;
+    private Boolean barFill;
 
     // structure for indexing cells
     private struct CellOffset
@@ -117,11 +125,12 @@ public class MatchThree : MonoBehaviour
     private int playerGold = 0;
     private int playerGoldGain = 10;
     private int playerGoldGainRate = 5;
+    private int playerShieldAmount = 5;
 
     // Boss properties
     private int bossHealth = 0;
     private int bossMaxHealth = 1000;
-    private int bossInitDPS = 1;
+    private int bossInitDPS = 0;
     private int bossDPS = 0;
     private int bossDPSRampRate = 5;
     private int bossDPSRamp = 0;
@@ -129,6 +138,8 @@ public class MatchThree : MonoBehaviour
     // Game properties
     private int baseHeal = 30;
     private Boolean firstTimeHealthDrop = true;
+    private int shieldCount = 0;
+    private int shieldMax = 1;
 
     // Use this for initialization
     void Start()
@@ -165,10 +176,10 @@ public class MatchThree : MonoBehaviour
         bossDPS = bossInitDPS;
         bossHealth = bossMaxHealth;
         playerHealth = playerMaxHealth;
-        bossDPSText.text = bossDPS.ToString();
+        bossDPSText.text = (bossDPS > 0 ? ((bossDPS/bossInitDPS)*10).ToString() + "%" : "0%");
         bossHealthText.text = bossHealth.ToString();
         playerHealthText.text = playerHealth.ToString();
-        playerSpecialText.text = "0 %";
+        playerSpecialText.text = "0%";
         playerGoldText.text = playerGold.ToString();
     }
 
@@ -189,7 +200,7 @@ public class MatchThree : MonoBehaviour
     // get position for row/col
     Vector3 GetTargetPos(int col, int row)
     {
-        return new Vector3((col * xOffset )+ boardXOffset, (-row * yOffset) + boardYOffset, 0);
+        return new Vector3((col * xOffset) + boardXOffset, (-row * yOffset) + boardYOffset, 0);
     }
 
 
@@ -566,7 +577,7 @@ public class MatchThree : MonoBehaviour
                 // create a point burst
                 audio.PlayOneShot(gemBurst);
                 var pointBurst = Instantiate(pointBurstPrefab);
-                pointBurst.SetScore(points);
+                pointBurst.SetText(points.ToString());
                 pointBurst.transform.parent = transform;
                 pointBurst.transform.localPosition = GetTargetPos(cell.Col, cell.Row);
 
@@ -577,7 +588,15 @@ public class MatchThree : MonoBehaviour
                 }
                 AffectAbove(cell);
             }
-            print(string.Format("Match: {0}!",MatchEffect(match[0].PieceType)));
+
+            var matchBurst = Instantiate(pointBurstPrefab);
+            matchBurst.SetText(MatchEffect(match[0].PieceType, match.Count-2));
+            matchBurst.SetColour(announceColour);
+            matchBurst.transform.parent = transform;
+            Vector3 tmpv3 = GetTargetPos(3, 8);
+            tmpv3.x += 0.5f;
+            matchBurst.transform.localPosition = tmpv3;
+            //print(string.Format("Match: {0}!", MatchEffect(match[0].PieceType)));
 
 
         }
@@ -651,7 +670,7 @@ public class MatchThree : MonoBehaviour
             case 1:
                 print("Player Loss");
                 break;
-            default :
+            default:
                 print("No Matches Found");
                 break;
         }
@@ -666,42 +685,65 @@ public class MatchThree : MonoBehaviour
 
     private void DamagePlayer()
     {
-        playerHealth -= bossDPS;
-        playerHealthBar.fillAmount = (float)playerHealth / playerMaxHealth;
-        playerHealthText.text = playerHealth.ToString();
-        //backgroundMusic.pitch = (backgroundMusic.pitch > 1.5f ? 1.5f : backgroundMusic.pitch + 0.01f);
-        if (playerHealth <= 0)
+        barFill = true;
+        if (shieldCount <= 0)
         {
-            EndGame(1);
-        } else if ((playerHealth < playerMaxHealth/4) && (firstTimeHealthDrop)) {
-            backgroundMusic.pitch = 1.25f;
-            firstTimeHealthDrop = true;
-        }
+            shieldIndicator.fillAmount = 0f;
+            playerHealth -= bossDPS;
+            //playerHealthBar.fillAmount = (float)playerHealth / playerMaxHealth;
+            playerHealthText.text = playerHealth.ToString();
+            if (playerHealth <= 0)
+            {
+                EndGame(1);
+            }
+            else if ((playerHealth < playerMaxHealth / 4) && (firstTimeHealthDrop))
+            {
+                backgroundMusic.pitch = 1.25f;
+                firstTimeHealthDrop = true;
+            }
 
-        bossDPSRamp++;
-        if (bossDPSRamp >= bossDPSRampRate)
+            bossDPSRamp++;
+            if (bossDPSRamp >= bossDPSRampRate)
+            {
+                if (bossDPS < (bossInitDPS > 0 ? bossInitDPS * 10 : 10))
+                {
+                    bossDPS++;
+                    bossDPSRamp = 0;
+                    //bossSpecialBar.fillAmount = bossDPS / 10f;
+                    bossDPSText.text = (bossInitDPS > 0 ? ((bossDPS / bossInitDPS) * 10).ToString() + "%" : (bossDPS > 0 ? (bossDPS * 10).ToString() + "%" : "0%"));
+                    if (bossDPS >= (bossInitDPS > 0 ? bossInitDPS * 10 : 10))
+                    {
+                        bossSpecialParticle.Play();
+                    }
+                }
+            }
+        } else
         {
-            bossDPS++;
-            bossDPSRamp = 0;
-            bossDPSText.text = bossDPS.ToString();
+            //shieldIndicator.fillAmount = (float)shieldCount / shieldMax;
+            shieldCount--;
         }
     }
 
-    private String DamageBoss()
+    private String DamageBoss(int multi)
     {
-        bossHealth -= playerAttack;
-        bossHealthBar.fillAmount = (float)bossHealth / bossMaxHealth;
+        bossHealth -= playerAttack * multi;
+        //bossHealthBar.fillAmount = (float)bossHealth / bossMaxHealth;
+        barFill = true;
         bossHealthText.text = bossHealth.ToString();
-        if (bossHealth <=0)
+        if (bossHealth <= 0)
         {
             EndGame(0);
         }
         return ("Attack!");
     }
 
-    private String HealPlayer()
+    private String HealPlayer(int multi)
     {
-        playerHealth += baseHeal;
+        playerHealth += baseHeal * multi;
+        if (playerHealth > playerMaxHealth)
+        {
+            playerHealth = playerMaxHealth;
+        }
         playerHealthText.text = playerHealth.ToString();
         return ("Heal!");
     }
@@ -710,62 +752,109 @@ public class MatchThree : MonoBehaviour
     {
         bossDPS = bossInitDPS;
         bossDPSRamp = 0;
-        bossDPSText.text = bossDPS.ToString();
-        return ("DPS Reset!");
+        bossDPSText.text = (bossInitDPS > 0 ? ((bossDPS / bossInitDPS) * 10).ToString() + "%" : "0%");
+        //bossSpecialBar.fillAmount = 0f;
+        barFill = true;
+        bossSpecialParticle.Stop();
+        return ("Reset!");
     }
 
-    private String GainGold()
+    private String GainGold(int multi)
     {
-        playerGold += playerGoldGain;
+        playerGold += playerGoldGain * multi;
         playerGoldGain += playerGoldGainRate;
         playerGoldText.text = playerGold.ToString();
         return ("Gold!");
     }
 
-    private String SpecialAttack()
+    private String SpecialAttack(int multi)
     {
-        if (playerSpecialCharge>= 100)
+        barFill = true;
+        if (playerSpecialCharge >= 100)
         {
-            bossHealth -= (playerSpecial * playerSpecialModifier);
+            bossHealth -= (playerSpecial * playerSpecialModifier * multi);
             bossHealthText.text = bossHealth.ToString();
             playerSpecialCharge = 0;
-            playerSpecialText.text = "0 %";
-            playerSpecialBar.fillAmount = 0f;
+            playerSpecialText.text = "0%";
+            //playerSpecialBar.fillAmount = 0f;
+            playerSpecialParticle.Stop();
             if (bossHealth <= 0)
             {
                 EndGame(0);
             }
             return "Special Attack!!";
-        } else { 
-            playerSpecialCharge+= playerSpecialPerMatch;
-            if (playerSpecialCharge > 100)
+        }
+        else
+        {
+            playerSpecialCharge += playerSpecialPerMatch * multi;
+            if (playerSpecialCharge >= 100)
             {
                 playerSpecialCharge = 100;
+                playerSpecialParticle.Play();
             }
             playerSpecialText.text = string.Format("{0} %", playerSpecialCharge.ToString());
-            playerSpecialBar.fillAmount = playerSpecialCharge / 100f;
+            //playerSpecialBar.fillAmount = playerSpecialCharge / 100f;
             return "Special Charging!!";
         }
     }
 
-    private string MatchEffect(int type)
+    private String ActivateShield(int multi)
+    {
+        shieldCount += playerShieldAmount * multi;
+        shieldMax = shieldCount;
+        shieldIndicator.fillAmount = 1f;
+        return "Shielded!";
+    }
+
+
+    private string MatchEffect(int type, int multiplier)
     {
         switch (type)
-        {
+        { 
             case 0: //sword
-                return (DamageBoss());
+                return (DamageBoss(multiplier));
             case 1: //potion
-                return (HealPlayer());
-            case 2: //shield
+                return (HealPlayer(multiplier));
+            case 2: //crossed
                 return (ResetBossDPS());
             case 3: //claw
-                return (SpecialAttack());
+                return (SpecialAttack(multiplier));
             case 4: //coin
-                return (GainGold());
+                return (GainGold(multiplier));
+            case 5: //shield
+                return (ActivateShield(multiplier));
             default:
-                DamageBoss();
-                return ("Default...");
+                DamageBoss(multiplier);
+                return ("Default?");
         }
+    }
+
+    private void TogglePause()
+    {
+        if (state == State.Paused)
+        {
+            Time.timeScale = 1f;
+            state = pauseState;
+        }
+        else
+        {
+            Time.timeScale = 0f;
+            pauseState = state;
+            state = State.Paused;
+        }
+
+    }
+
+    private Boolean FillIndicator(UnityEngine.UI.Image img, float tar, float upper)
+    {
+        float curr = img.fillAmount;
+        float proper = tar/upper;
+        if (Math.Abs(curr - proper) > 0.001f ) {
+            img.fillAmount = Mathf.Lerp(curr, proper, Time.deltaTime);
+            return true;
+        }
+        img.fillAmount = proper;
+        return false;
     }
 
     private void Update()
@@ -774,5 +863,14 @@ public class MatchThree : MonoBehaviour
         {
             MovePieces();
         }
+        if (Input.GetKeyDown(KeyCode.Escape))
+        {
+            TogglePause();
+        }
+        FillIndicator(playerSpecialBar, playerSpecialCharge, 100f);
+        FillIndicator(playerHealthBar, playerHealth, playerMaxHealth);
+        FillIndicator(bossSpecialBar, bossDPS, 10f);
+        FillIndicator(bossHealthBar, bossHealth, bossMaxHealth);
+        FillIndicator(shieldIndicator, shieldCount, shieldMax);
     }
 }

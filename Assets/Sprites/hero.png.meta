@@ -1,9 +1,10 @@
 fileFormatVersion: 2
 guid: 85bb102833c139b47b29f487ac226abc
-timeCreated: 1441619723
+timeCreated: 1441806172
 licenseType: Free
 TextureImporter:
-  fileIDToRecycleName: {}
+  fileIDToRecycleName:
+    21300000: hero_0
   serializedVersion: 2
   mipmaps:
     mipMapMode: 0
@@ -40,15 +41,25 @@ TextureImporter:
   spriteMode: 1
   spriteExtrude: 1
   spriteMeshType: 1
-  alignment: 0
-  spritePivot: {x: .5, y: .5}
-  spriteBorder: {x: 690, y: 195, z: 720, w: 271}
+  alignment: 9
+  spritePivot: {x: .905184388, y: .639965534}
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
   spritePixelsToUnits: 100
   alphaIsTransparency: 1
   textureType: 8
   buildTargetSettings: []
   spriteSheet:
-    sprites: []
+    sprites:
+    - name: hero_0
+      rect:
+        serializedVersion: 2
+        x: 18
+        y: 22
+        width: 1991
+        height: 1898
+      alignment: 9
+      pivot: {x: .919718206, y: .664550602}
+      border: {x: 0, y: 0, z: 0, w: 0}
   spritePackingTag: 
   userData: 
   assetBundleName: 

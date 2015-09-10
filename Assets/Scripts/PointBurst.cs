@@ -23,11 +23,15 @@ public class PointBurst : MonoBehaviour {
 	}
 
 
-    public void SetScore(int score)
+    public void SetText(string text)
     {
-        textMesh.text = score.ToString();
+        textMesh.text = text;
     }
 
+    public void SetColour(Color c)
+    {
+        textMesh.color = c;
+    }
 
 	// Update is called once per frame
 	void Update () {
