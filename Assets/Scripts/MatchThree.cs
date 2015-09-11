@@ -9,6 +9,8 @@ public class MatchThree : MonoBehaviour
 
     public Piece tilePrefab;
     public PointBurst pointBurstPrefab;
+    public Projectile projectilePrefab;
+
     public int height = 8;
     public int width = 8;
     public float xOffset = 1;
@@ -17,6 +19,7 @@ public class MatchThree : MonoBehaviour
     public float boardYOffset = 1;
     public Piece[,] grid;
     public float moveSpeed = 1;
+
     public UnityEngine.UI.Text scoreText;
     public UnityEngine.UI.Text bossHealthText;
     public UnityEngine.UI.Text playerHealthText;
@@ -24,9 +27,7 @@ public class MatchThree : MonoBehaviour
     public UnityEngine.UI.Text playerSpecialText;
     public UnityEngine.UI.Text playerGoldText;
     public UnityEngine.UI.Text overlayText;
-
     public UnityEngine.UI.Button overlayButton;
-
     public UnityEngine.UI.Image bossHealthBar;
     public UnityEngine.UI.Image bossSpecialBar;
     public UnityEngine.UI.Image playerHealthBar;
@@ -63,6 +64,7 @@ public class MatchThree : MonoBehaviour
     private State state;
     private State pauseState;
     private Boolean barFill;
+    
 
     // structure for indexing cells
     private struct CellOffset
@@ -128,12 +130,13 @@ public class MatchThree : MonoBehaviour
     #region Player/Boss/Game settings
     // note self : Should maybe refactor at least the Player and Boss properties to Objects
     // Player properties
+    private GameObject player;
     private int playerMaxHealth = 300;
     private int playerHealth = 0;
     private int playerAttack = 20;
     private int playerSpecial = 25;
     private int playerSpecialCharge = 0;
-    private int playerSpecialPerMatch = 100;
+    private int playerSpecialPerMatch = 20;
     private int playerSpecialModifier = 6;
     private int playerGold = 0;
     private int playerGoldGain = 10;
@@ -141,24 +144,26 @@ public class MatchThree : MonoBehaviour
 
 
     // Boss properties
-    private int bossHealth = 0;
-    private int bossMaxHealth = 1000;
+    private GameObject boss;
     private int bossInitDPS = 1;
+    private int bossDPSRampRate = 5;
+    private int bossDPSRampAmount = 2;
+    private int bossMaxHealth = 1000;
     private int bossDPS = 0;
-    private int bossDPSRampRate = 3;
+    private int bossHealth = 0;
     private int bossDPSRamp = 0;
 
     // Game properties
     private Boolean overlayOn = false;
     private Boolean firstTimeHealthDrop = true;
-    private int baseHeal = 30;
+    private int baseHeal = 20;
     private int shieldCount = 0;
     private int shieldMax = 1;
-    private int shieldAmount = 3;
+    private int shieldAmount = 2;
 
     #endregion
 
-    #region Unity functions
+    #region Unity methods
     // Use this for initialization
     void Start()
     {
@@ -190,6 +195,8 @@ public class MatchThree : MonoBehaviour
 
         } while (ContainsMatch() || !ContainsPossibles());
         overlayButton.interactable = false;
+        boss = GameObject.Find("BossAvatar");
+        player = GameObject.Find("PlayerAvatar");
         InvokeRepeating("DamagePlayer", 1, 1);
         bossDPS = bossInitDPS;
         bossHealth = bossMaxHealth;
@@ -719,7 +726,6 @@ public class MatchThree : MonoBehaviour
 
     private void DamagePlayer()
     {
-        barFill = true;
         if (shieldCount <= 0)
         {
             shieldIndicator.fillAmount = 0f;
@@ -735,34 +741,34 @@ public class MatchThree : MonoBehaviour
             {
                 backgroundMusic.pitch = 1.25f;
                 firstTimeHealthDrop = true;
-            }
-
-            bossDPSRamp++;
-            if (bossDPSRamp >= bossDPSRampRate)
-            {
-                if (bossDPS < (bossInitDPS > 0 ? bossInitDPS * 10 : 10))
-                {
-                    bossDPS++;
-                    bossDPSRamp = 0;
-                    //bossSpecialBar.fillAmount = bossDPS / 10f;
-                    bossDPSText.text = (bossInitDPS > 0 ? ((bossDPS / bossInitDPS) * 10).ToString() + "%" : (bossDPS > 0 ? (bossDPS * 10).ToString() + "%" : "0%"));
-                    if (bossDPS >= (bossInitDPS > 0 ? bossInitDPS * 10 : 10))
-                    {
-                        bossSpecialParticle.Play();
-                    }
-                }
-            }
+            }   
         } else
         {
-            //shieldIndicator.fillAmount = (float)shieldCount / shieldMax;
             --shieldCount;
         }
+        bossDPSRamp += bossDPSRampAmount;
+        if (bossDPSRamp >= bossDPSRampRate)
+        {
+            FireProjectile(0);
+            if (bossDPS < (bossInitDPS > 0 ? bossInitDPS * 10 : 10))
+            {
+                bossDPS++;
+                bossDPSRamp = 0;
+                //bossSpecialBar.fillAmount = bossDPS / 10f;
+                bossDPSText.text = (bossInitDPS > 0 ? ((bossDPS / bossInitDPS) * 10).ToString() + "%" : (bossDPS > 0 ? (bossDPS * 10).ToString() + "%" : "0%"));
+                if (bossDPS >= (bossInitDPS > 0 ? bossInitDPS * 10 : 10))
+                {
+                    bossSpecialParticle.Play();
+                }
+            }
+        }
     }
-
-    #region Match Effect Functions
+    
+    #region Match Effect Methods
 
     private String DamageBoss(int multi)
     {
+        FireProjectile(1);
         bossHealth -= playerAttack * multi;
         //bossHealthBar.fillAmount = (float)bossHealth / bossMaxHealth;
         barFill = true;
@@ -806,6 +812,7 @@ public class MatchThree : MonoBehaviour
 
     private String SpecialAttack(int multi)
     {
+        FireProjectile(1);
         barFill = true;
         if (playerSpecialCharge >= 100)
         {
@@ -843,7 +850,6 @@ public class MatchThree : MonoBehaviour
         return "Shielded!";
     }
 
-    
     private string MatchEffect(int type, int multiplier)
     {
         switch (type)
@@ -867,7 +873,7 @@ public class MatchThree : MonoBehaviour
     }
     #endregion
 
-    #region Misc Helpers (Pause, FillBars)
+    #region Misc Helpers (Pause, FillBars, Overlay, Projectile)
     private void ToggleOverlay()
     {
         Color c = overlayText.color;
@@ -932,7 +938,22 @@ public class MatchThree : MonoBehaviour
         return false;
     }
 
-    
-    
+    private void FireProjectile(int source)
+    {
+        Projectile proj = Instantiate(projectilePrefab);
+        proj.transform.parent = transform;
+        if (source == 0)
+        {
+            proj.transform.position = boss.transform.position;
+        }
+        else
+        {
+            proj.transform.position = player.transform.position;
+        }
+        proj.ProjectileType = source;
+        proj.gameObject.SetActive(true);
+
+    }
+
     #endregion
 }
