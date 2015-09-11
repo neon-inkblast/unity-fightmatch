@@ -34,8 +34,8 @@ public class MatchThree : MonoBehaviour
     public UnityEngine.UI.Image playerSpecialBar;
     public UnityEngine.UI.Image shieldIndicator;
     public UnityEngine.UI.Image overlay;
-    
-    public UnityEngine.Color announceColour = new Color(0.9f,0.9f,0.1f,0.7f);
+
+    public UnityEngine.Color announceColour = new Color(0.9f, 0.9f, 0.1f, 0.7f);
     public ParticleSystem selectParticle;
     public ParticleSystem playerSpecialParticle;
     public ParticleSystem bossSpecialParticle;
@@ -43,8 +43,56 @@ public class MatchThree : MonoBehaviour
     public AudioClip gemSwap;
     public AudioClip gameOver;
     public AudioClip invalidSwap;
-    public AudioClip gemBurst;
+    public AudioClip reset;
+    public AudioClip sword;
+    public AudioClip shield;
+    public AudioClip potion;
+    public AudioClip coin;
+    public AudioClip laser;
     public AudioSource backgroundMusic;
+
+    #region Player/Boss/Game settings
+    /*
+        A whole lot of settings for changing how the game behaves and affecting real and perceived difficulty
+    */
+    // note self : Should refactor these Player and Boss properties to Objects
+    // Player properties
+    public GameObject player;                  //reference to the player avatar in the scene
+    public int playerMaxHealth = 300;          //player initial and maximum health amount
+    public int playerAttack = 20;              //player's attack modifier
+    public int playerSpecial = 25;             //player's special attack modifier
+    public int playerSpecialPerMatch = 100;     //amount of special attack charge player gets per match
+    public int playerSpecialModifier = 6;      //damage multiplier for special attack 
+    public int playerGoldGain = 10;            //amount of gold player gains for a gold match
+    public int playerGoldGainRate = 5;         //amount that the gold gain amount increases with each match
+
+    private int playerHealth = 0;               //player's current health amount
+    private int playerGold = 0;                 //player's gold amount
+    private int playerSpecialCharge = 0;        //player's current amount of special charge 
+
+    // Boss properties
+    public GameObject boss;                    //reference to the boss avatar in the scene
+    public int bossInitDPS = 1;                //the DPS (damage per second) initially dealt by the boss to the player
+    public int bossDPSRampRate = 5;            //how many seconds before the boss DPS increases
+    public int bossMaxHealth = 1000;           //boss's maximum and starting health
+
+    private int bossDPS = 0;                    //the current DPS (damage per second) dealt by the boss to the player
+    private int bossHealth = 0;                 //the boss's current health amount
+    private int bossDPSRamp = 0;                //counter for tracking whether to increase boss DPS (checked each second)
+
+    // Game properties
+    public int baseHeal = 20;                  //amount of health healed to the player when potions are match
+    public int shieldAmount = 2;               //amount of time shield duration gains when matched
+    public int spawnSpecialShots = 0;          //fire this amount of extra lasers when player gets a special
+    public int specialShots = 10;              //lasers remaining to be fired from player getting a special
+    public float extraShotRate = 2f;           //time between extra shots from special
+
+    private float extraShotCounter = 0f;        //counter used to track and fire more shots
+    private float shieldCount = 0f;             //amount of seconds remaining on player shield
+    private int shieldMax = 1;                  //(current) maximum shield time
+
+
+    #endregion
 
     #endregion
 
@@ -60,11 +108,13 @@ public class MatchThree : MonoBehaviour
         Ended
     }
 
-    // active state
+    // active and paused states
     private State state;
-    private State pauseState;
-    private Boolean barFill;
-    
+    private State pauseState;                   //holds the gamestate while paused for smooth resume
+
+    //UI Properties
+    private Boolean overlayOn = false;          //flag for the UI overlay
+    private Boolean firstTimeHealthDrop = true; //flag indicating whether player health has dropped below 25% yet this game
 
     // structure for indexing cells
     private struct CellOffset
@@ -127,42 +177,6 @@ public class MatchThree : MonoBehaviour
 
     #endregion
 
-    #region Player/Boss/Game settings
-    // note self : Should maybe refactor at least the Player and Boss properties to Objects
-    // Player properties
-    private GameObject player;
-    private int playerMaxHealth = 300;
-    private int playerHealth = 0;
-    private int playerAttack = 20;
-    private int playerSpecial = 25;
-    private int playerSpecialCharge = 0;
-    private int playerSpecialPerMatch = 20;
-    private int playerSpecialModifier = 6;
-    private int playerGold = 0;
-    private int playerGoldGain = 10;
-    private int playerGoldGainRate = 5;
-
-
-    // Boss properties
-    private GameObject boss;
-    private int bossInitDPS = 1;
-    private int bossDPSRampRate = 5;
-    private int bossDPSRampAmount = 2;
-    private int bossMaxHealth = 1000;
-    private int bossDPS = 0;
-    private int bossHealth = 0;
-    private int bossDPSRamp = 0;
-
-    // Game properties
-    private Boolean overlayOn = false;
-    private Boolean firstTimeHealthDrop = true;
-    private int baseHeal = 20;
-    private int shieldCount = 0;
-    private int shieldMax = 1;
-    private int shieldAmount = 2;
-
-    #endregion
-
     #region Unity methods
     // Use this for initialization
     void Start()
@@ -194,39 +208,59 @@ public class MatchThree : MonoBehaviour
             }
 
         } while (ContainsMatch() || !ContainsPossibles());
+
+        // setup game variables and initial UI displays
         overlayButton.interactable = false;
         boss = GameObject.Find("BossAvatar");
         player = GameObject.Find("PlayerAvatar");
-        InvokeRepeating("DamagePlayer", 1, 1);
         bossDPS = bossInitDPS;
         bossHealth = bossMaxHealth;
         playerHealth = playerMaxHealth;
-        bossDPSText.text = (bossDPS > 0 ? ((bossDPS/bossInitDPS)*10).ToString() + "%" : "0%");
+        bossDPSText.text = (bossDPS > 0 ? ((bossDPS / bossInitDPS) * 10).ToString() + "%" : "0%");
         bossHealthText.text = bossHealth.ToString();
         playerHealthText.text = playerHealth.ToString();
         playerSpecialText.text = "0%";
         playerGoldText.text = playerGold.ToString();
+        // start running boss damages player method once/sec
+        InvokeRepeating("DamagePlayer", 1, 1);
+
     }
 
     private void Update()
     {
+        // update UI indicators
+        FillAllIndicators();
+
+        //move pieces if any are falling
         if (state == State.Dropping || state == State.Swapping)
         {
             MovePieces();
         }
+
+        // check for pause
         if (Input.GetKeyDown(KeyCode.Escape))
         {
             TogglePause();
         }
-        FillIndicator(playerSpecialBar, playerSpecialCharge, 100f);
-        FillIndicator(playerHealthBar, playerHealth, playerMaxHealth);
-        FillIndicator(bossSpecialBar, bossDPS, 10f);
-        FillIndicator(bossHealthBar, bossHealth, bossMaxHealth);
-        FillIndicator(shieldIndicator, shieldCount, shieldMax);
+        // check if need to generate laser projectiles
+        if (spawnSpecialShots > 0)
+        {
+            extraShotCounter -= 0.1f;
+            if (extraShotCounter < 0)
+            {
+                // generate another projectile
+                extraShotCounter = extraShotRate;
+                spawnSpecialShots--;
+                audio.PlayOneShot(laser);
+                FireProjectile(1);
+            }
+        }
     }
     #endregion
 
     #region Match3 Game Logic
+    // this section has only had minor changes
+
     // add a piece to the board at the given row and column
     private Piece AddPiece(int col, int row)
     {
@@ -618,7 +652,7 @@ public class MatchThree : MonoBehaviour
                 AddScore(points);
 
                 // create a point burst
-                audio.PlayOneShot(gemBurst);
+                //audio.PlayOneShot(gemBurst);
                 var pointBurst = Instantiate(pointBurstPrefab);
                 pointBurst.SetText(points.ToString());
                 pointBurst.transform.parent = transform;
@@ -633,7 +667,7 @@ public class MatchThree : MonoBehaviour
             }
 
             var matchBurst = Instantiate(pointBurstPrefab);
-            matchBurst.SetText(MatchEffect(match[0].PieceType, match.Count-2));
+            matchBurst.SetText(MatchEffect(match[0].PieceType, match.Count - 2));
             matchBurst.SetColour(announceColour);
             matchBurst.transform.parent = transform;
             Vector3 tmpv3 = GetTargetPos(3, 8);
@@ -703,6 +737,7 @@ public class MatchThree : MonoBehaviour
 
     }
 
+    // changed to add condition to indicate to player why game ended, and display this on the UI
     private void EndGame(int condition)
     {
         state = State.Ended;
@@ -724,65 +759,132 @@ public class MatchThree : MonoBehaviour
 
     #endregion
 
+    #region Dinofite methods (Match effects. Damage, Projectile Spawning)
+    /* all new methods for running the Dinofite game rules on top of the Match3 game */
+
+    // Runs once/sec, to decrement player health by boss damage amount
     private void DamagePlayer()
     {
+        // if shielded don't decrement health
         if (shieldCount <= 0)
         {
+            // set UI shield to empty
             shieldIndicator.fillAmount = 0f;
+            // reduce player health
             playerHealth -= bossDPS;
-            //playerHealthBar.fillAmount = (float)playerHealth / playerMaxHealth;
+            // update UI 
             playerHealthText.text = playerHealth.ToString();
+
+            // if player ran out of health, end the game
             if (playerHealth <= 0)
             {
                 playerHealthText.text = "0";
+                // Endgame param: 1 - Loss
                 EndGame(1);
             }
+            // if health has dropped below 25% for the first time, increase music speed, (pitch)
             else if ((playerHealth < playerMaxHealth / 4) && (firstTimeHealthDrop))
             {
                 backgroundMusic.pitch = 1.25f;
                 firstTimeHealthDrop = true;
-            }   
-        } else
-        {
-            --shieldCount;
+            }
         }
-        bossDPSRamp += bossDPSRampAmount;
+        bossDPSRamp += bossInitDPS;
         if (bossDPSRamp >= bossDPSRampRate)
         {
+            // Fire a boss type projectile
             FireProjectile(0);
             if (bossDPS < (bossInitDPS > 0 ? bossInitDPS * 10 : 10))
             {
                 bossDPS++;
                 bossDPSRamp = 0;
-                //bossSpecialBar.fillAmount = bossDPS / 10f;
+                // check if initial bossdps is > 0 then if current is > 0 and update UI accordingly
                 bossDPSText.text = (bossInitDPS > 0 ? ((bossDPS / bossInitDPS) * 10).ToString() + "%" : (bossDPS > 0 ? (bossDPS * 10).ToString() + "%" : "0%"));
+
+                // if boss special bar is full (max DPS), start particle effects
                 if (bossDPS >= (bossInitDPS > 0 ? bossInitDPS * 10 : 10))
                 {
+
                     bossSpecialParticle.Play();
                 }
             }
         }
     }
-    
+
+    /* helper for generating projectiles
+        source = 0 - generate boss projectile
+        source > 0 - generate player projectile
+    */
+    private void FireProjectile(int source)
+    {
+        Projectile proj = Instantiate(projectilePrefab);
+        proj.transform.parent = transform;
+        if (source == 0)
+        {
+            proj.transform.position = boss.transform.position;
+        }
+        else
+        {
+            proj.transform.position = player.transform.position;
+        }
+        proj.ProjectileType = source;
+        proj.gameObject.SetActive(true);
+
+    }
+
     #region Match Effect Methods
 
+    // called when a match is found, calls the appropriate method to run game behaviour for this kind of match
+    private string MatchEffect(int type, int multiplier)
+    {
+        switch (type)
+        {
+            case 0: //sword
+                audio.PlayOneShot(sword);
+                return (DamageBoss(multiplier));
+            case 1: //potion
+                audio.PlayOneShot(potion);
+                return (HealPlayer(multiplier));
+            case 2: //crossed
+                audio.PlayOneShot(reset);
+                return (ResetBossDPS());
+            case 3: //claw
+                audio.PlayOneShot(laser);
+                return (SpecialAttack(multiplier));
+            case 4: //coin
+                audio.PlayOneShot(coin);
+                return (GainGold(multiplier));
+            case 5: //shield
+                audio.PlayOneShot(shield);
+                return (ActivateShield(multiplier));
+            default:
+                DamageBoss(multiplier);
+                return ("Default?");
+        }
+    }
+
+    // Swords match - player damages boss
     private String DamageBoss(int multi)
     {
         FireProjectile(1);
         bossHealth -= playerAttack * multi;
-        //bossHealthBar.fillAmount = (float)bossHealth / bossMaxHealth;
-        barFill = true;
         bossHealthText.text = bossHealth.ToString();
+
+        //if boss ran out of health, player wins
         if (bossHealth <= 0)
         {
+            //Endgame param = 0 - WIN
             EndGame(0);
         }
         return ("Attack!");
     }
 
+    //Potion match - player gains health
     private String HealPlayer(int multi)
     {
         playerHealth += baseHeal * multi;
+
+        // check can't go above maximum health
         if (playerHealth > playerMaxHealth)
         {
             playerHealth = playerMaxHealth;
@@ -791,17 +893,19 @@ public class MatchThree : MonoBehaviour
         return ("Heal!");
     }
 
+    // crossed staves match - resets the bosses DPS to initial amount
     private String ResetBossDPS()
     {
         bossDPS = bossInitDPS;
         bossDPSRamp = 0;
         bossDPSText.text = (bossInitDPS > 0 ? ((bossDPS / bossInitDPS) * 10).ToString() + "%" : "0%");
-        //bossSpecialBar.fillAmount = 0f;
-        barFill = true;
+
+        // special bar empty, boss DPS reset, stop particles
         bossSpecialParticle.Stop();
         return ("Reset!");
     }
 
+    // coin match - player gains gold
     private String GainGold(int multi)
     {
         playerGold += playerGoldGain * multi;
@@ -810,17 +914,17 @@ public class MatchThree : MonoBehaviour
         return ("Gold!");
     }
 
+    // claw match - charge or discharge special attack
     private String SpecialAttack(int multi)
     {
         FireProjectile(1);
-        barFill = true;
         if (playerSpecialCharge >= 100)
         {
+            spawnSpecialShots = specialShots;
             bossHealth -= (playerSpecial * playerSpecialModifier * multi);
             bossHealthText.text = bossHealth.ToString();
             playerSpecialCharge = 0;
             playerSpecialText.text = "0%";
-            //playerSpecialBar.fillAmount = 0f;
             playerSpecialParticle.Stop();
             if (bossHealth <= 0)
             {
@@ -837,7 +941,6 @@ public class MatchThree : MonoBehaviour
                 playerSpecialParticle.Play();
             }
             playerSpecialText.text = string.Format("{0} %", playerSpecialCharge.ToString());
-            //playerSpecialBar.fillAmount = playerSpecialCharge / 100f;
             return "Special Charging!!";
         }
     }
@@ -845,35 +948,18 @@ public class MatchThree : MonoBehaviour
     private String ActivateShield(int multi)
     {
         shieldCount += shieldAmount * multi;
-        shieldMax = shieldCount;
+        shieldMax = (int)shieldCount;
         shieldIndicator.fillAmount = 1f;
         return "Shielded!";
     }
 
-    private string MatchEffect(int type, int multiplier)
-    {
-        switch (type)
-        { 
-            case 0: //sword
-                return (DamageBoss(multiplier));
-            case 1: //potion
-                return (HealPlayer(multiplier));
-            case 2: //crossed
-                return (ResetBossDPS());
-            case 3: //claw
-                return (SpecialAttack(multiplier));
-            case 4: //coin
-                return (GainGold(multiplier));
-            case 5: //shield
-                return (ActivateShield(multiplier));
-            default:
-                DamageBoss(multiplier);
-                return ("Default?");
-        }
-    }
+
     #endregion
 
-    #region Misc Helpers (Pause, FillBars, Overlay, Projectile)
+    #endregion
+
+    #region Misc Helpers (Pause, FillBars, Overlay)
+    // turn overlay UI on/off
     private void ToggleOverlay()
     {
         Color c = overlayText.color;
@@ -884,7 +970,8 @@ public class MatchThree : MonoBehaviour
             overlayText.color = c;
             c = overlay.color;
             c.a = 0f;
-        } else
+        }
+        else
         {
             overlayOn = true;
             c.a = 1f;
@@ -893,7 +980,7 @@ public class MatchThree : MonoBehaviour
             c.a = 0.5f;
         }
         overlay.color = c;
-     }
+    }
 
     private void Overlay(String text)
     {
@@ -911,7 +998,9 @@ public class MatchThree : MonoBehaviour
 
     private void TogglePause()
     {
+        // turn overlay on/off
         ToggleOverlay();
+        //change timescale to pause/start game execution
         if (state == State.Paused)
         {
             Time.timeScale = 1f;
@@ -926,33 +1015,30 @@ public class MatchThree : MonoBehaviour
 
     }
 
+    // healper to fill UI indicators
+    private void FillAllIndicators()
+    {
+        shieldCount -= 1.0f * Time.deltaTime;
+        if (shieldCount < 0) { shieldCount = 0; }
+        FillIndicator(playerSpecialBar, playerSpecialCharge, 100f);
+        FillIndicator(playerHealthBar, playerHealth, playerMaxHealth);
+        FillIndicator(bossSpecialBar, bossDPS / bossInitDPS, 10f);
+        FillIndicator(bossHealthBar, bossHealth, bossMaxHealth);
+        FillIndicator(shieldIndicator, shieldCount, shieldMax);
+    }
+
+    // helper to give UI indicator changes a fluid transition
     private Boolean FillIndicator(UnityEngine.UI.Image img, float tar, float upper)
     {
         float curr = img.fillAmount;
-        float proper = tar/upper;
-        if (Math.Abs(curr - proper) > 0.001f ) {
-            img.fillAmount = Mathf.Lerp(curr, proper, Time.deltaTime);
+        float proper = tar / upper;
+        if (Math.Abs(curr - proper) > 0.001f)
+        {
+            img.fillAmount = Mathf.Lerp(curr, proper, 3f * Time.deltaTime);
             return true;
         }
         img.fillAmount = proper;
         return false;
-    }
-
-    private void FireProjectile(int source)
-    {
-        Projectile proj = Instantiate(projectilePrefab);
-        proj.transform.parent = transform;
-        if (source == 0)
-        {
-            proj.transform.position = boss.transform.position;
-        }
-        else
-        {
-            proj.transform.position = player.transform.position;
-        }
-        proj.ProjectileType = source;
-        proj.gameObject.SetActive(true);
-
     }
 
     #endregion

@@ -1,10 +1,41 @@
 fileFormatVersion: 2
 guid: f5749b87420ed1741a8c613f1c2500e3
-timeCreated: 1440380950
+timeCreated: 1441977259
 licenseType: Free
 MonoImporter:
   serializedVersion: 2
-  defaultReferences: []
+  defaultReferences:
+  - tilePrefab: {instanceID: 0}
+  - pointBurstPrefab: {instanceID: 0}
+  - projectilePrefab: {instanceID: 0}
+  - scoreText: {instanceID: 0}
+  - bossHealthText: {instanceID: 0}
+  - playerHealthText: {instanceID: 0}
+  - bossDPSText: {instanceID: 0}
+  - playerSpecialText: {instanceID: 0}
+  - playerGoldText: {instanceID: 0}
+  - overlayText: {instanceID: 0}
+  - overlayButton: {instanceID: 0}
+  - bossHealthBar: {instanceID: 0}
+  - bossSpecialBar: {instanceID: 0}
+  - playerHealthBar: {instanceID: 0}
+  - playerSpecialBar: {instanceID: 0}
+  - shieldIndicator: {instanceID: 0}
+  - overlay: {instanceID: 0}
+  - selectParticle: {instanceID: 0}
+  - playerSpecialParticle: {instanceID: 0}
+  - bossSpecialParticle: {instanceID: 0}
+  - gemSelect: {instanceID: 0}
+  - gemSwap: {instanceID: 0}
+  - gameOver: {instanceID: 0}
+  - invalidSwap: {instanceID: 0}
+  - reset: {instanceID: 0}
+  - sword: {instanceID: 0}
+  - shield: {instanceID: 0}
+  - potion: {fileID: 8300000, guid: 865df7546c82dbd4e81fee7c075b6d9a, type: 3}
+  - coin: {fileID: 8300000, guid: 0a99b820dd06fbc4b91298f277f5d0fe, type: 3}
+  - laser: {fileID: 8300000, guid: 3527f0dc39fd42247b91072caf8aee39, type: 3}
+  - backgroundMusic: {instanceID: 0}
   executionOrder: 0
   icon: {instanceID: 0}
   userData: 

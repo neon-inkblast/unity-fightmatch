@@ -20,7 +20,7 @@ public class Projectile : MonoBehaviour {
                 projectileType = value;
                 if (value > 0)
                 {
-                    projectileDirection = new Vector3(value * 0.15f, (Random.value-0.5f)*0.08f,0f);
+                    projectileDirection = new Vector3(2f * 0.15f, (Random.value-0.5f)*0.08f,0f);
                     
                 }else
                 {
