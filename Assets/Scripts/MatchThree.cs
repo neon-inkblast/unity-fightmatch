@@ -91,6 +91,10 @@ public class MatchThree : MonoBehaviour
     private float shieldCount = 0f;             //amount of seconds remaining on player shield
     private int shieldMax = 1;                  //(current) maximum shield time
 
+    private float[] volumeLevels= {0f,0.05f,0.1f,0.2f,0.4f,0.6f,0.8f, 1f};
+    private int volumeIndex = 3;
+    private int volumeMax = 0;
+    private int volumeResumeIndex = 0;
 
     #endregion
 
@@ -185,6 +189,10 @@ public class MatchThree : MonoBehaviour
         grid = new Piece[width, height];
 
         audio = GetComponent<AudioSource>();
+        volumeMax = volumeLevels.Length - 1;
+        volumeResumeIndex = volumeIndex;
+        SetVolumeLevel(volumeIndex);
+
         // Set up child gems
         for (int row = 0; row < height; row++)
         {
@@ -237,6 +245,17 @@ public class MatchThree : MonoBehaviour
             MovePieces();
         }
 
+        // check for sound
+        if (Input.GetKeyDown(KeyCode.P))
+        {
+            SetVolumeLevel(volumeIndex + 1);
+        }
+        // check for sound
+        if (Input.GetKeyDown(KeyCode.O))
+        {
+            SetVolumeLevel(volumeIndex - 1);
+        }
+       
         // check for pause
         if (Input.GetKeyDown(KeyCode.Escape))
         {
@@ -783,7 +802,7 @@ public class MatchThree : MonoBehaviour
                 EndGame(1);
             }
             // if health has dropped below 25% for the first time, increase music speed, (pitch)
-            else if ((playerHealth < playerMaxHealth / 4) && (firstTimeHealthDrop))
+            else if ((playerHealth < playerMaxHealth / 4) && (!firstTimeHealthDrop))
             {
                 backgroundMusic.pitch = 1.25f;
                 firstTimeHealthDrop = true;
@@ -959,6 +978,14 @@ public class MatchThree : MonoBehaviour
     #endregion
 
     #region Misc Helpers (Pause, FillBars, Overlay)
+    private void SetVolumeLevel(int newIndex)
+    {
+        volumeIndex = Mathf.Clamp(newIndex, 0, volumeMax);
+        backgroundMusic.volume = volumeLevels[volumeIndex];
+        audio.volume = volumeLevels[volumeIndex];
+    }
+
+
     // turn overlay UI on/off
     private void ToggleOverlay()
     {
@@ -977,7 +1004,7 @@ public class MatchThree : MonoBehaviour
             c.a = 1f;
             overlayText.color = c;
             c = overlay.color;
-            c.a = 0.5f;
+            c.a = 1f;
         }
         overlay.color = c;
     }
@@ -987,7 +1014,7 @@ public class MatchThree : MonoBehaviour
         overlayOn = true;
 
         Color c = overlay.color;
-        c.a = 0.5f;
+        c.a = 1f;
         overlay.color = c;
 
         c = overlayText.color;
@@ -1000,14 +1027,18 @@ public class MatchThree : MonoBehaviour
     {
         // turn overlay on/off
         ToggleOverlay();
+        
         //change timescale to pause/start game execution
         if (state == State.Paused)
         {
+            SetVolumeLevel(volumeResumeIndex);
             Time.timeScale = 1f;
             state = pauseState;
         }
         else
         {
+            volumeResumeIndex = volumeIndex;
+            SetVolumeLevel(0);
             Time.timeScale = 0f;
             pauseState = state;
             state = State.Paused;
